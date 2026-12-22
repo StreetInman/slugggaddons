@@ -1,4 +1,4 @@
-// One source tree, built once per Minecraft version: ./gradlew build -Pmc=26.1.2
+// One source tree, built once per Minecraft version: ./gradlew build -Pmc=26.3
 def mc = providers.gradleProperty('mc').getOrElse(project.default_mc)
 def versionFile = file("versions/${mc}.properties")
 if (!versionFile.exists()) {

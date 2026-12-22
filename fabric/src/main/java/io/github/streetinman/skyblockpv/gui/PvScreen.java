@@ -173,7 +173,7 @@ public class PvScreen extends Screen {
 		page = 0;
 		MemberData m = p.member();
 		XpBoosts boosts = XpBoosts.detect(m.dungeons(), m.inventories(), m.attributeStacks(), lookup.mayor(),
-				1 + config.dungeonGlobalBoostPercent / 100.0, config.dungeonGraduateLevel, config.dungeonExplorerLevel,
+				1 + eventBoostPercent() / 100.0, config.dungeonGraduateLevel, config.dungeonExplorerLevel,
 				config.dungeonExtraClassBoostPercent / 100.0, config.dungeonTeamShare);
 		DungeonData d = m.dungeons();
 		dungeonPlan = new DungeonPlan(boosts,
@@ -492,6 +492,7 @@ public class PvScreen extends Screen {
 		List<String> boostLines = new ArrayList<>();
 		boostLines.add("§7Hecatomb " + ROMAN[Math.min(b.hecatombLevel(), 10)] + (b.expertRing() ? " · Expert Ring" : ""));
 		boostLines.add("§7Scarf +" + percent(b.scarfBonus()) + " · Graduate " + ROMAN[b.graduateLevel()]);
+		if (b.globalMultiplier() > 1) boostLines.add("§7Event boost +" + percent(b.globalMultiplier() - 1));
 		if (b.explorerLevel() > 0 || b.mayorMultiplier() > 1) {
 			boostLines.add("§7" + (b.explorerLevel() > 0 ? "Explorer " + ROMAN[b.explorerLevel()] : "")
 					+ (b.explorerLevel() > 0 && b.mayorMultiplier() > 1 ? " · " : "") + (b.mayorMultiplier() > 1 ? "Derpy" : ""));
@@ -528,6 +529,11 @@ public class PvScreen extends Screen {
 		return lines;
 	}
 
+	private double eventBoostPercent() {
+		return config.dungeonGlobalBoostOverride >= 0 ? config.dungeonGlobalBoostOverride
+				: io.github.streetinman.skyblockpv.feature.EventBoostFeature.current().percent();
+	}
+
 	private List<Component> calculatorTooltip(XpBoosts b) {
 		List<Component> lines = new ArrayList<>();
 		lines.add(Component.literal("§6How this is calculated"));
@@ -552,9 +558,17 @@ public class PvScreen extends Screen {
 			lines.add(Component.literal("§8Shard levels wrong? Set dungeonGraduateLevel"));
 			lines.add(Component.literal("§8and dungeonExplorerLevel in the config."));
 		}
-		if (b.globalMultiplier() > 1 || b.extraClassBonus() > 0) {
-			lines.add(Component.literal("§7From your config: §f+" + percent(b.globalMultiplier() - 1) + " global, +"
-					+ percent(b.extraClassBonus()) + " class"));
+		var event = io.github.streetinman.skyblockpv.feature.EventBoostFeature.current();
+		if (config.dungeonGlobalBoostOverride >= 0) {
+			lines.add(Component.literal("§7Event boost: §f+" + percent(b.globalMultiplier() - 1) + " §8(set in settings)"));
+		} else {
+			lines.add(Component.literal("§7Event boost: §f+" + percent(b.globalMultiplier() - 1)
+					+ (event.percent() > 0 && !event.name().isEmpty() ? " §7(" + event.name() + ")" : "")
+					+ " §8(Cata + class XP)"));
+			if (event.seenAt() == 0) lines.add(Component.literal("§8Join SkyBlock from the lobby to detect it."));
+		}
+		if (b.extraClassBonus() > 0) {
+			lines.add(Component.literal("§7From your config: §f+" + percent(b.extraClassBonus()) + " class"));
 		}
 		return lines;
 	}
