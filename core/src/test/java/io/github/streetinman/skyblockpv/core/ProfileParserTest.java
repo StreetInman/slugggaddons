@@ -128,6 +128,23 @@ class ProfileParserTest {
 	}
 
 	@Test
+	void ignoresBooleansInNumberFields() throws Exception {
+		// Hypixel sometimes stores flags like "true" next to numbers; one of them used to break the whole viewer.
+		JsonObject m = member(true);
+		m.getAsJsonObject("player_data").getAsJsonObject("perks").addProperty("some_flag", true);
+		m.getAsJsonObject("player_data").getAsJsonObject("experience").addProperty("SKILL_FLAG", true);
+		m.getAsJsonObject("attributes").getAsJsonObject("stacks").addProperty("SHARD_FLAG", true);
+		m.getAsJsonObject("accessory_bag_storage").getAsJsonObject("tuning").getAsJsonObject("slot_0").addProperty("refunded", true);
+		m.getAsJsonObject("trophy_fish").addProperty("sulphur_skitter_bronze", true);
+		m.getAsJsonObject("trophy_fish").getAsJsonArray("rewards").add(true);
+		m.getAsJsonObject("fairy_soul").addProperty("total_collected", true);
+		MemberData member = ProfileParser.parseProfiles(response(m, false), UUID).get(1).member();
+		ProfileParser.parseExtras(m, 1);
+		assertEquals(0, member.fairySouls());
+		assertTrue(member.trophyFishing().rank() >= 2);
+	}
+
+	@Test
 	void noProfilesMeansEmptyList() throws Exception {
 		assertTrue(ProfileParser.parseProfiles(response(null, true), UUID).isEmpty());
 	}

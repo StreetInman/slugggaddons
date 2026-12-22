@@ -64,8 +64,8 @@ public final class ProfileParser {
 					str(profile, "profile_id"),
 					str(profile, "cute_name"),
 					str(profile, "game_mode"),
-					profile.has("selected") && profile.get("selected").getAsBoolean(),
-					banking != null && banking.has("balance") ? banking.get("balance").getAsDouble() : null,
+					profile.has("selected") && profile.get("selected").isJsonPrimitive() && profile.get("selected").getAsBoolean(),
+					banking != null && isNum(banking.get("balance")) ? banking.get("balance").getAsDouble() : null,
 					parseMember(uuid, member, members.size())));
 		}
 		return profiles;
@@ -86,7 +86,7 @@ public final class ProfileParser {
 		JsonObject experience = path(member, "player_data", "experience");
 		if (experience != null) {
 			for (Map.Entry<String, JsonElement> e : experience.entrySet()) {
-				if (e.getKey().startsWith("SKILL_")) {
+				if (e.getKey().startsWith("SKILL_") && isNum(e.getValue())) {
 					skillXp.put(e.getKey().substring("SKILL_".length()), e.getValue().getAsDouble());
 				}
 			}
@@ -182,7 +182,7 @@ public final class ProfileParser {
 		Map<String, Integer> result = new java.util.LinkedHashMap<>();
 		if (o != null) {
 			for (Map.Entry<String, JsonElement> e : o.entrySet()) {
-				if (e.getValue().isJsonPrimitive() && e.getValue().getAsJsonPrimitive().isNumber()) result.put(e.getKey(), e.getValue().getAsInt());
+				if (isNum(e.getValue())) result.put(e.getKey(), e.getValue().getAsInt());
 			}
 		}
 		return Collections.unmodifiableMap(result);
@@ -210,7 +210,7 @@ public final class ProfileParser {
 		JsonObject slot = path(storage, "tuning", "slot_0");
 		if (slot != null) {
 			for (Map.Entry<String, JsonElement> e : slot.entrySet()) {
-				if (e.getValue().isJsonPrimitive() && e.getValue().getAsInt() != 0) tuning.put(e.getKey(), e.getValue().getAsInt());
+				if (isNum(e.getValue()) && e.getValue().getAsInt() != 0) tuning.put(e.getKey(), e.getValue().getAsInt());
 			}
 		}
 		int unlocked = storage.has("unlocked_powers") && storage.get("unlocked_powers").isJsonArray()
@@ -246,7 +246,7 @@ public final class ProfileParser {
 		Map<String, Integer> result = new TreeMap<>();
 		if (stacks != null) {
 			for (Map.Entry<String, JsonElement> e : stacks.entrySet()) {
-				if (e.getValue().isJsonPrimitive()) result.put(e.getKey(), e.getValue().getAsInt());
+				if (isNum(e.getValue())) result.put(e.getKey(), e.getValue().getAsInt());
 			}
 		}
 		return Collections.unmodifiableMap(result);
@@ -273,7 +273,7 @@ public final class ProfileParser {
 		JsonObject fastestTimes = obj(master, "fastest_time_s_plus");
 		if (fastestTimes != null) {
 			for (Map.Entry<String, JsonElement> e : fastestTimes.entrySet()) {
-				if (isFloor(e.getKey())) fastest.put(Integer.parseInt(e.getKey()), e.getValue().getAsLong());
+				if (isFloor(e.getKey()) && isNum(e.getValue())) fastest.put(Integer.parseInt(e.getKey()), e.getValue().getAsLong());
 			}
 		}
 
@@ -281,7 +281,7 @@ public final class ProfileParser {
 		JsonObject perksJson = path(member, "player_data", "perks");
 		if (perksJson != null) {
 			for (Map.Entry<String, JsonElement> e : perksJson.entrySet()) {
-				if (e.getValue().isJsonPrimitive()) perks.put(e.getKey(), e.getValue().getAsInt());
+				if (isNum(e.getValue())) perks.put(e.getKey(), e.getValue().getAsInt());
 			}
 		}
 
@@ -302,7 +302,7 @@ public final class ProfileParser {
 		Map<Integer, Integer> result = new TreeMap<>();
 		if (tiers != null) {
 			for (Map.Entry<String, JsonElement> e : tiers.entrySet()) {
-				if (isFloor(e.getKey())) result.put(Integer.parseInt(e.getKey()), e.getValue().getAsInt());
+				if (isFloor(e.getKey()) && isNum(e.getValue())) result.put(Integer.parseInt(e.getKey()), e.getValue().getAsInt());
 			}
 		}
 		return Collections.unmodifiableMap(result);
@@ -359,7 +359,7 @@ public final class ProfileParser {
 		JsonObject sackCounts = obj(inv, "sacks_counts");
 		if (sackCounts != null) {
 			for (Map.Entry<String, JsonElement> e : sackCounts.entrySet()) {
-				if (e.getValue().isJsonPrimitive() && e.getValue().getAsLong() > 0) sacks.put(e.getKey(), e.getValue().getAsLong());
+				if (isNum(e.getValue()) && e.getValue().getAsLong() > 0) sacks.put(e.getKey(), e.getValue().getAsLong());
 			}
 		}
 		return new Inventories(
@@ -368,7 +368,7 @@ public final class ProfileParser {
 				decodeField(inv, "equipment_contents"),
 				decodeField(inv, "ender_chest_contents"),
 				parseWardrobe(decodeField(inv, "wardrobe_contents"),
-						inv.has("wardrobe_equipped_slot") ? inv.get("wardrobe_equipped_slot").getAsInt() : -1),
+						isNum(inv.get("wardrobe_equipped_slot")) ? inv.get("wardrobe_equipped_slot").getAsInt() : -1),
 				bags == null ? null : decodeField(bags, "talisman_bag"),
 				Collections.unmodifiableMap(backpacks),
 				decodeField(inv, "personal_vault_contents"),
@@ -408,14 +408,14 @@ public final class ProfileParser {
 			Map<TrophyFish.Tier, Integer> tiers = new EnumMap<>(TrophyFish.Tier.class);
 			for (TrophyFish.Tier tier : TrophyFish.Tier.values()) {
 				String key = fish.apiKey + "_" + tier.apiSuffix();
-				if (trophy.has(key)) tiers.put(tier, trophy.get(key).getAsInt());
+				if (isNum(trophy.get(key))) tiers.put(tier, trophy.get(key).getAsInt());
 			}
 			if (!tiers.isEmpty()) catches.put(fish, Collections.unmodifiableMap(tiers));
 		}
 		int rank = 0;
-		if (trophy.has("rewards")) {
+		if (trophy.has("rewards") && trophy.get("rewards").isJsonArray()) {
 			for (JsonElement reward : trophy.getAsJsonArray("rewards")) {
-				rank = Math.max(rank, reward.getAsInt());
+				if (isNum(reward)) rank = Math.max(rank, reward.getAsInt());
 			}
 		}
 		return new TrophyFishing(Collections.unmodifiableMap(catches), (int) num(trophy, "total_caught"), rank);
@@ -455,6 +455,19 @@ public final class ProfileParser {
 	private static double num(JsonObject parent, String key) {
 		if (parent == null) return 0;
 		JsonElement e = parent.get(key);
-		return e != null && e.isJsonPrimitive() ? e.getAsDouble() : 0;
+		return isNum(e) ? e.getAsDouble() : 0;
+	}
+
+	/** True for JSON numbers and numeric strings; false for booleans and other text the API sometimes puts in number fields. */
+	private static boolean isNum(JsonElement e) {
+		if (e == null || !e.isJsonPrimitive()) return false;
+		if (e.getAsJsonPrimitive().isNumber()) return true;
+		if (!e.getAsJsonPrimitive().isString()) return false;
+		try {
+			Double.parseDouble(e.getAsString());
+			return true;
+		} catch (NumberFormatException ex) {
+			return false;
+		}
 	}
 }
