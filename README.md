@@ -3,9 +3,9 @@
 A client-side Fabric mod for Hypixel SkyBlock (formerly *SkyBlock Profile Viewer*). Type
 `/pv <player>` to open a window showing that player's stats and gear without leaving the game,
 browse every item and recipe with `/sbitems`, and tweak how things look from `/slugggaddons`.
-Builds are available for Minecraft **26.1.2, 26.2 and 26.3**.
+Builds are available for Minecraft **26.2 and 26.3**.
 
-> **Status: early development (v0.4.1).** It works with your own Hypixel developer key. A
+> **Status: early development (v0.6.0).** It works with your own Hypixel developer key. A
 > public release with no key setup needed is planned (see [Roadmap](#roadmap)).
 
 ## Features
@@ -49,9 +49,13 @@ from the profile automatically:
 - the **Catacombs Graduate** (Scarf shard, +2% class XP per level) and **Catacombs Explorer**
   (Bonzo shard, +1% Catacombs XP per level) attributes from the profile's hunting shards
 - Derpy as the current mayor
+- event boosts such as *HOLIDAYS! Temporarily earn 30% more skill AND dungeon experience!*,
+  read from the messages Hypixel shows when you join SkyBlock (the API doesn't expose them).
+  The boost is applied to both Catacombs and class XP.
 
-Hover the calculator to see exactly which boosts were found. Boosts the API can't see go in
-`config/slugggaddons.json`: `dungeonGlobalBoostPercent`, `dungeonExtraClassBoostPercent`, and
+Hover the calculator to see exactly which boosts were found. To force an event boost, set **Event boost** on the Dungeons settings tab (or
+`dungeonGlobalBoostOverride`, `-1` = Auto). Other boosts go in `config/slugggaddons.json`:
+`dungeonExtraClassBoostPercent` and
 `dungeonTeamShare`. If the shard levels it shows are wrong, set `dungeonGraduateLevel` and
 `dungeonExplorerLevel` (0–10; `-1` means read from the profile).
 
@@ -69,7 +73,7 @@ Everything there is client-side and only changes what you see:
   and depth, from -3x to 3x. A negative height turns the model upside down. Hitboxes and movement are
   unchanged; only the drawn model is scaled.
 - **First-person items**: item size, X/Y/Z position, X/Y/Z rotation, swing animation speed, and
-  skipping the dip when you switch items. On 26.1.2 and 26.2 swing speed can be slower or faster;
+  skipping the dip when you switch items. On 26.2 swing speed can be slower or faster;
   on 26.3, where swing timing is tied into combat, only the drawn animation is sped up, so it can only
   be made faster.
 
@@ -128,7 +132,7 @@ As with any mod, Hypixel says all mods are used at your own risk.
    [Fabric API](https://modrinth.com/mod/fabric-api) mod for your Minecraft version.
 2. Download the jar for your Minecraft version from
    [Releases](https://github.com/StreetInman/slugggaddons/releases) (for example
-   `slugggaddons-0.5.0+26.1.2.jar`) and put it in your `mods` folder. Remove any older
+   `slugggaddons-0.5.1+26.2.jar`) and put it in your `mods` folder. Remove any older
    `skyblock-pv` jar.
 3. Start the game once. The mod creates `config/slugggaddons.json` (copying your old
    `skyblock-pv.json` settings if you had them).
@@ -159,7 +163,7 @@ Requires JDK 25.
 
 ```sh
 ./gradlew build                 # mod jar for the default version → fabric/build/libs/
-./gradlew build -Pmc=26.1.2     # or for another version in versions/
+./gradlew build -Pmc=26.3       # or for another version in versions/
 ./gradlew :fabric:runClient     # launch Minecraft with the mod
 ./gradlew -PcoreOnly :core:test # data-layer tests only, no Minecraft download
 ```
