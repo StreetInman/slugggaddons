@@ -46,14 +46,11 @@ public class PvScreen extends Screen {
 	private static final int SIDEBAR_WIDTH = 86;
 	private static final int MODEL_HEIGHT = 120;
 	private static final int SIDEBAR_GAP = 4;
-	private static final int BORDER = 0xFF3A3A5C;
-	private static final int ACCENT = 0xFF6C6CFF;
-	private static final int BACKGROUND = 0xE0101018;
 	private static final int PETS_PER_PAGE = 28;
 	private static final int PANEL_HEIGHT = 220;
 	private static final int SLOT = 18;
-	private static final int WHITE = 0xFFFFFFFF;
-	private static final int GREY = 0xFFAAAAAA;
+	private static final int WHITE = FrostTheme.TEXT;
+	private static final int GREY = FrostTheme.MUTED;
 	private static final int ACCESSORIES_PER_PAGE = 54;
 	/** The API stores every ender chest page back to back; the game shows 45 slots per page. */
 	private static final int ENDER_CHEST_PAGE = 45;
@@ -118,6 +115,7 @@ public class PvScreen extends Screen {
 	private String networthError;
 	private String error;
 	private Tab tab;
+	private final List<Button> tabButtons = new java.util.ArrayList<>();
 	private int page;
 	private EditBox searchBox;
 	private String searchText = "";
@@ -256,9 +254,10 @@ public class PvScreen extends Screen {
 		frameLeft = (width - frameWidth) / 2;
 		left = frameLeft + (showSidebar ? SIDEBAR_WIDTH + SIDEBAR_GAP : 0);
 		// Keep the tab row on screen: a button drawn partly off screen crashes the game (scissor out of bounds).
-		top = Math.max(23, (height - PANEL_HEIGHT) / 2 + 10);
+		top = Math.max(29, (height - PANEL_HEIGHT) / 2 + 10);
 
 		panelWidgets.clear();
+		tabButtons.clear();
 		// Tabs share the whole window width: each gets its label width plus an equal share of what's left.
 		int gap = 2;
 		int labels = 0;
@@ -273,11 +272,13 @@ public class PvScreen extends Screen {
 			int w = font.width(t.label) + padding + spare / Tab.values().length;
 			// Give rounding leftovers to the last tab so the row ends exactly at the window edge.
 			if (i == Tab.values().length - 1) w = frameLeft + frameWidth - x;
-			addRenderableWidget(Button.builder(Component.literal(t.label), b -> {
+			Button tabButton = addRenderableWidget(Button.builder(Component.literal(t.label), b -> {
 				tab = t;
 				page = 0;
 				rebuildWidgets();
-			}).bounds(x, top - 22, w, 20).build()).active = t != tab;
+			}).bounds(x, top - 22, w, 16).build());
+			tabButton.active = t != tab;
+			tabButtons.add(tabButton);
 			x += w + gap;
 		}
 
@@ -340,10 +341,16 @@ public class PvScreen extends Screen {
 		hoveredStack = null;
 		hoveredText = null;
 
+		// One window around tabs, sidebar and panel; the tabs are repainted as pills on top of it.
+		FrostTheme.window(g, frameLeft - 6, top - 28, left + PANEL_WIDTH - frameLeft + 12, PANEL_HEIGHT + 34);
+		for (Button b : tabButtons) FrostTheme.paint(g, font, b);
 		frame(g, left, top, PANEL_WIDTH, PANEL_HEIGHT);
 		if (showSidebar) drawSidebar(g, mouseX, mouseY);
 		g.text(font, lookup != null ? lookup.player().name() : requestedName, left + 6, top + 6, WHITE, true);
-		for (var widget : panelWidgets) widget.extractRenderState(g, mouseX, mouseY, delta);
+		for (var widget : panelWidgets) {
+			widget.extractRenderState(g, mouseX, mouseY, delta);
+			FrostTheme.paint(g, font, widget);
+		}
 
 		if (error != null) {
 			g.centeredText(font, "§c" + error, left + PANEL_WIDTH / 2, top + PANEL_HEIGHT / 2, WHITE);
@@ -828,22 +835,19 @@ public class PvScreen extends Screen {
 		for (int i = 0; i < items.size(); i++) {
 			int sx = x + (i % columns) * SLOT;
 			int sy = y + (i / columns) * SLOT;
-			g.fill(sx, sy, sx + SLOT - 1, sy + SLOT - 1, 0xFF373737);
 			SkyblockItem item = items.get(i);
+			boolean over = mouseX >= sx && mouseX < sx + SLOT && mouseY >= sy && mouseY < sy + SLOT;
+			FrostTheme.slot(g, sx, sy, SLOT - 1, over && item != null);
 			if (item == null) continue;
 			ItemStack stack = stacks.get(item);
 			g.item(stack, sx + 1, sy + 1);
 			g.itemDecorations(font, stack, sx + 1, sy + 1);
-			if (mouseX >= sx && mouseX < sx + SLOT && mouseY >= sy && mouseY < sy + SLOT) {
-				g.fill(sx, sy, sx + SLOT - 1, sy + SLOT - 1, 0x80FFFFFF);
-				hoveredStack = stack;
-			}
+			if (over) hoveredStack = stack;
 		}
 	}
 
 	private void drawBar(GuiGraphicsExtractor g, int x, int y, int width, double progress, boolean maxed) {
-		g.fill(x, y, x + width, y + 4, 0xFF333333);
-		g.fill(x, y, x + (int) (width * Math.max(0, Math.min(1, progress))), y + 4, maxed ? 0xFFFFAA00 : 0xFF55FF55);
+		FrostTheme.bar(g, x, y, width, 4, progress, maxed);
 	}
 
 	private void drawLines(GuiGraphicsExtractor g, List<String> lines, int x, int y) {
@@ -853,11 +857,9 @@ public class PvScreen extends Screen {
 		}
 	}
 
-	/** Panel background with a thin border and an accent line under the header. */
+	/** A slate card inside the window. */
 	private void frame(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, BORDER);
-		g.fill(x, y, x + w, y + h, BACKGROUND);
-		g.fill(x, y, x + w, y + 1, ACCENT);
+		FrostTheme.card(g, x, y, w, h);
 	}
 
 	/** Headline numbers beside the main panel. */

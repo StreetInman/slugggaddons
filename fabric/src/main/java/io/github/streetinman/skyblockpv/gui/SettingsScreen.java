@@ -25,7 +25,7 @@ public class SettingsScreen extends Screen {
 	private static final int PANEL_HEIGHT = 220;
 	private static final int COLUMN = 155;
 	private static final int ROW = 22;
-	private static final int WHITE = 0xFFFFFFFF;
+	private static final int WHITE = FrostTheme.TEXT;
 
 	private enum Category {
 		GENERAL("General"), GUI("GUI"), PLAYER("Player"), ANIMATIONS("Animations"), DUNGEONS("Dungeons"),
@@ -67,7 +67,7 @@ public class SettingsScreen extends Screen {
 	@Override
 	protected void init() {
 		left = (width - PANEL_WIDTH) / 2;
-		top = Math.max(38, (height - PANEL_HEIGHT) / 2 + 10);
+		top = Math.max(46, (height - PANEL_HEIGHT) / 2 + 10);
 		col1 = left + 6;
 		col2 = left + PANEL_WIDTH - 6 - COLUMN;
 
@@ -83,7 +83,7 @@ public class SettingsScreen extends Screen {
 				category = c;
 				lastCategory = c;
 				rebuildWidgets();
-			}).bounds(x, top - 22, w, 20).build()).active = c != category;
+			}).bounds(x, top - 22, w, 16).build()).active = c != category;
 			x += w + gap;
 		}
 
@@ -194,12 +194,15 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		g.fill(left - 1, top - 1, left + PANEL_WIDTH + 1, top + PANEL_HEIGHT + 1, 0xFF3A3A5C);
-		g.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, 0xE0101018);
-		g.fill(left, top, left + PANEL_WIDTH, top + 1, 0xFF6C6CFF);
 		super.extractRenderState(g, mouseX, mouseY, delta);
-		g.centeredText(font, "§6§lSlugggAddons", width / 2, top - 36, WHITE);
-		g.text(font, "§e" + category.label, col1, top + 8, WHITE, true);
+		// Frost window around title, tabs, panel and Done; every button/slider is repainted on top.
+		FrostTheme.window(g, left - 8, top - 42, PANEL_WIDTH + 16, PANEL_HEIGHT + 42 + 32);
+		FrostTheme.card(g, left, top, PANEL_WIDTH, PANEL_HEIGHT);
+		for (var child : children()) {
+			if (child instanceof net.minecraft.client.gui.components.AbstractWidget w) FrostTheme.paint(g, font, w);
+		}
+		FrostTheme.centered(g, font, "§lSlugggAddons", width / 2, top - 35, FrostTheme.ACCENT);
+		g.text(font, category.label, col1, top + 8, FrostTheme.ACCENT_2, false);
 		int y = top + PANEL_HEIGHT - 50;
 		for (String line : notes()) {
 			g.centeredText(font, line, left + PANEL_WIDTH / 2, y, WHITE);
@@ -260,7 +263,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	/** A slider over [min, max] that snaps to {@code step} and writes straight into the config. */
-	private static final class Slider extends AbstractSliderButton {
+	private static final class Slider extends AbstractSliderButton implements FrostTheme.Valued {
 		private final String label;
 		private final double min;
 		private final double max;
@@ -283,6 +286,11 @@ public class SettingsScreen extends Screen {
 		private double current() {
 			double raw = min + value * (max - min);
 			return Math.clamp(Math.round(raw / step) * step, min, max);
+		}
+
+		@Override
+		public double fraction() {
+			return value;
 		}
 
 		@Override

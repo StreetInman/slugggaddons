@@ -95,7 +95,12 @@ public final class NetworthCalculator {
 		if (pets != null && pets.isJsonArray()) {
 			for (JsonElement pet : pets.getAsJsonArray()) {
 				if (!pet.isJsonObject()) continue;
-				double value = calc.pet(pet.getAsJsonObject());
+				double value;
+				try {
+					value = calc.pet(pet.getAsJsonObject());
+				} catch (RuntimeException e) {
+					continue;
+				}
 				totals.merge(Category.PETS, value, Double::sum);
 				if (value > 0) valued.add(new Networth.Valued(petName(pet.getAsJsonObject()), value));
 			}
@@ -146,8 +151,13 @@ public final class NetworthCalculator {
 		void add(Map<Category, Double> totals, List<Networth.Valued> valued, Category category, List<SkyblockItem> list) {
 			for (SkyblockItem item : list) {
 				if (item == null) continue;
-				double value = item(item);
-				if (Double.isNaN(value)) continue;
+				double value;
+				try {
+					value = item(item);
+				} catch (RuntimeException e) {
+					continue; // One odd item shouldn't stop the whole networth.
+				}
+				if (Double.isNaN(value) || Double.isInfinite(value)) continue;
 				totals.merge(category, value, Double::sum);
 				if (value > 0) valued.add(new Networth.Valued(item.name() == null ? item.skyblockId() : item.name(), value));
 			}
@@ -258,7 +268,7 @@ public final class NetworthCalculator {
 			String lastLore = lore.isEmpty() ? "" : lore.get(lore.size() - 1);
 			String category = info == null ? null : info.category();
 			if (num(extra, "rarity_upgrades") > 0 && !extra.contains("item_tier")
-					&& ((enchants != null && !enchants.keys().isEmpty()) || RECOMB_CATEGORIES.contains(category) || RECOMB_IDS.contains(id)
+					&& ((enchants != null && !enchants.keys().isEmpty()) || (category != null && RECOMB_CATEGORIES.contains(category)) || RECOMB_IDS.contains(id)
 							|| lastLore.contains("ACCESSORY") || lastLore.contains("HATCESSORY"))) {
 				price += p("RECOMBOBULATOR_3000") * RECOMBOBULATOR * (id.equals("BONE_BOOMERANG") ? 0.5 : 1);
 			}

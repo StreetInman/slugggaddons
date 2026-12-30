@@ -34,7 +34,7 @@ public class ItemBrowserScreen extends Screen {
 	private static final int COLUMNS = 9;
 	private static final int ROWS = 9;
 	private static final int PER_PAGE = COLUMNS * ROWS;
-	private static final int WHITE = 0xFFFFFFFF;
+	private static final int WHITE = FrostTheme.TEXT;
 	private static final Map<String, String> TYPE_LABELS = Map.of("crafting", "Crafting", "forge", "Forge", "npc_shop", "NPC shop",
 			"trade", "Trade", "drops", "Mob drop", "katgrade", "Kat upgrade");
 
@@ -150,12 +150,13 @@ public class ItemBrowserScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		hits.clear();
 		hovered = null;
-		g.fill(left - 1, top - 1, left + PANEL_WIDTH + 1, top + PANEL_HEIGHT + 1, 0xFF3A3A5C);
-		g.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, 0xE0101018);
-		g.fill(left, top, left + PANEL_WIDTH, top + 1, 0xFF6C6CFF);
+		FrostTheme.window(g, left, top, PANEL_WIDTH, PANEL_HEIGHT);
 		int detailX = left + 14 + COLUMNS * SLOT;
-		g.fill(detailX - 5, top + 6, detailX - 4, top + PANEL_HEIGHT - 6, 0xFF3A3A5C);
+		g.fill(detailX - 5, top + 8, detailX - 4, top + PANEL_HEIGHT - 8, FrostTheme.CARD_BORDER);
 		super.extractRenderState(g, mouseX, mouseY, delta);
+		for (var child : children()) {
+			if (child instanceof net.minecraft.client.gui.components.AbstractWidget w) FrostTheme.paint(g, font, w);
+		}
 
 		String heading = usedInOf != null ? "§6Used in: §r" + usedInOf.name() : "§6§lSkyBlock Items";
 		g.text(font, font.plainSubstrByWidth(heading, COLUMNS * SLOT - 116), left + 6, top + 9, WHITE, true);
@@ -278,7 +279,7 @@ public class ItemBrowserScreen extends Screen {
 
 	private void ingredient(GuiGraphicsExtractor g, Recipe.Ingredient in, int x, int y, int mouseX, int mouseY) {
 		if (in == null) {
-			g.fill(x, y, x + SLOT - 1, y + SLOT - 1, 0xFF373737);
+			FrostTheme.slot(g, x, y, SLOT - 1, false);
 			return;
 		}
 		RepoItem item = repo == null ? null : repo.get(in.id());
@@ -288,13 +289,11 @@ public class ItemBrowserScreen extends Screen {
 	}
 
 	private void slot(GuiGraphicsExtractor g, ItemStack stack, int x, int y, int mouseX, int mouseY, boolean highlight, Runnable click) {
-		g.fill(x, y, x + SLOT - 1, y + SLOT - 1, highlight ? 0xFF6C6CFF : 0xFF373737);
+		boolean over = mouseX >= x && mouseX < x + SLOT && mouseY >= y && mouseY < y + SLOT;
+		FrostTheme.slot(g, x, y, SLOT - 1, over || highlight);
 		g.item(stack, x + 1, y + 1);
 		g.itemDecorations(font, stack, x + 1, y + 1);
-		if (mouseX >= x && mouseX < x + SLOT && mouseY >= y && mouseY < y + SLOT) {
-			g.fill(x, y, x + SLOT - 1, y + SLOT - 1, 0x80FFFFFF);
-			hovered = stack;
-		}
+		if (over) hovered = stack;
 		if (click != null) hits.add(new Hit(x, y, SLOT, SLOT, click));
 	}
 

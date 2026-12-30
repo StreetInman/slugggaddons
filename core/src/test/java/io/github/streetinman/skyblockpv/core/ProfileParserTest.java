@@ -151,13 +151,16 @@ class ProfileParserTest {
 		String helm = TestNbt.inventory(Arrays.asList(TestNbt.item(298, "HELM_A", "Helm")));
 		String boots = TestNbt.inventory(Arrays.asList(TestNbt.item(301, "BOOTS_B", "Boots")));
 		m.add("loadout", com.google.gson.JsonParser.parseString("""
-				{"armor": {"10": {"BOOTS": {"data": "%s"}}, "2": {"CHESTPLATE": {"data": "%s"}, "HELMET": {"data": "%s"}}}}
+				{"armor": {"1": {"id": 1}, "10": {"id": 10, "BOOTS": {"data": "%s"}}, "2": {"id": 2, "CHESTPLATE": {"data": "%s"}, "HELMET": {"data": "%s"}}, "equipped_set": 1}}
 				""".formatted(boots, chest, helm)).getAsJsonObject());
-		Wardrobe w = ProfileParser.parseProfiles(response(m, false), UUID).get(1).member().inventories().wardrobe();
-		assertEquals(9, w.slots().size());
-		assertEquals("HELM_A", w.slots().get(0).helmet().skyblockId());
-		assertEquals("CHEST_A", w.slots().get(0).chestplate().skyblockId());
-		assertEquals("BOOTS_B", w.slots().get(1).boots().skyblockId());
+		var inv = ProfileParser.parseProfiles(response(m, false), UUID).get(1).member().inventories();
+		Wardrobe w = inv.wardrobe();
+		assertEquals(18, w.slots().size());
+		assertEquals(1, w.equippedSlot());
+		assertEquals("HELM_A", w.slots().get(1).helmet().skyblockId());
+		assertEquals("CHEST_A", w.slots().get(1).chestplate().skyblockId());
+		assertEquals("BOOTS_B", w.slots().get(9).boots().skyblockId());
+		assertEquals(18, w.slots().get(17).number());
 	}
 
 	@Test
