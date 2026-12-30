@@ -63,6 +63,7 @@ public final class SkyblockPvClient implements ClientModInitializer {
 
 		if ("1".equals(System.getenv("SKYBLOCKPV_SELFTEST"))) SelfTest.start();
 		SlayerTrackerFeature.register();
+		io.github.streetinman.skyblockpv.feature.EventBoostFeature.register();
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
 			// Other SkyBlock mods often claim /pv too, so the same command is also on /spv and /sbpv.

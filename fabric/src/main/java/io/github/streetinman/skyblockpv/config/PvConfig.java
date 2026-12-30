@@ -27,9 +27,16 @@ public final class PvConfig {
 	public String itemRepoUrl = "https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO/archive/refs/heads/master.zip";
 
 	// Dungeon calculator. Perks, Hecatomb, Scarf, Expert Ring, shard attributes and Derpy are read
-	// from the profile automatically; these cover what the API can't see or gets wrong.
-	/** An active global dungeon XP boost, e.g. 20 for +20%. */
-	public double dungeonGlobalBoostPercent = 0;
+	// from the profile automatically, and event boosts from the SkyBlock join messages; these cover
+	// what can't be seen or is read wrong.
+	/** Event dungeon XP boost to use instead of the detected one, e.g. 20 for +20%, or -1 for Auto. */
+	public double dungeonGlobalBoostOverride = -1;
+	/** Detected event dungeon XP boost from the last SkyBlock join (written by the mod). */
+	public int dungeonEventBoostPercent = 0;
+	/** Name of that event, e.g. HOLIDAYS (written by the mod). */
+	public String dungeonEventBoostName = "";
+	/** When that boost was last seen, epoch millis (written by the mod). */
+	public long dungeonEventBoostSeenAt = 0;
 	/** Catacombs Graduate shard attribute level (0–10), or -1 to read it from the profile. */
 	public int dungeonGraduateLevel = -1;
 	/** Catacombs Explorer shard attribute level (0–10), or -1 to read it from the profile. */
