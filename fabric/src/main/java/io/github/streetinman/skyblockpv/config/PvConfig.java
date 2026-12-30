@@ -23,14 +23,19 @@ public final class PvConfig {
 	public String apiBaseUrl = HypixelClient.HYPIXEL_BASE_URL;
 	/** Lowest BIN prices for networth, as a flat {"ITEM_ID": price} JSON object (NEU format). */
 	public String lowestBinUrl = "https://sky.coflnet.com/api/prices/neu";
+	/** Networth prices: SkyHelper's list, which most networth bots use (pets by level, enchantments, skins). */
+	public String networthPricesUrl = "https://raw.githubusercontent.com/SkyHelperBot/Prices/main/pricesV2.json";
 	/** Item and recipe data for /sbitems: the NotEnoughUpdates repository (re-downloaded every 3 days). */
 	public String itemRepoUrl = "https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO/archive/refs/heads/master.zip";
 
 	// Dungeon calculator. Perks, Hecatomb, Scarf, Expert Ring, shard attributes and Derpy are read
 	// from the profile automatically, and event boosts from the SkyBlock join messages; these cover
 	// what can't be seen or is read wrong.
-	/** Event dungeon XP boost to use instead of the detected one, e.g. 20 for +20%, or -1 for Auto. */
-	public double dungeonGlobalBoostOverride = -1;
+	/**
+	 * Event dungeon XP boost to use instead of the detected one, e.g. 0 to see runs without it, or -1
+	 * to use the detected one. Not saved: it goes back to the detected boost when the game restarts.
+	 */
+	public transient double dungeonGlobalBoostOverride = -1;
 	/** Detected event dungeon XP boost from the last SkyBlock join (written by the mod). */
 	public int dungeonEventBoostPercent = 0;
 	/** Name of that event, e.g. HOLIDAYS (written by the mod). */

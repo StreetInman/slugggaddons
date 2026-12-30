@@ -46,14 +46,11 @@ public class PvScreen extends Screen {
 	private static final int SIDEBAR_WIDTH = 86;
 	private static final int MODEL_HEIGHT = 120;
 	private static final int SIDEBAR_GAP = 4;
-	private static final int BORDER = 0xFF3A3A5C;
-	private static final int ACCENT = 0xFF6C6CFF;
-	private static final int BACKGROUND = 0xE0101018;
 	private static final int PETS_PER_PAGE = 28;
 	private static final int PANEL_HEIGHT = 220;
 	private static final int SLOT = 18;
-	private static final int WHITE = 0xFFFFFFFF;
-	private static final int GREY = 0xFFAAAAAA;
+	private static final int WHITE = FrostTheme.TEXT;
+	private static final int GREY = FrostTheme.MUTED;
 	private static final int ACCESSORIES_PER_PAGE = 54;
 	/** The API stores every ender chest page back to back; the game shows 45 slots per page. */
 	private static final int ENDER_CHEST_PAGE = 45;
@@ -112,9 +109,13 @@ public class PvScreen extends Screen {
 	private List<StoragePage> storagePages = List.of();
 	private Prices prices;
 	private Networth networth;
+	private io.github.streetinman.skyblockpv.core.networth.HypixelItems hypixelItems;
+	/** Museum data per profile id; an empty object once it failed or has nothing. */
+	private final Map<String, com.google.gson.JsonObject> museums = new java.util.HashMap<>();
 	private String networthError;
 	private String error;
 	private Tab tab;
+	private final List<Button> tabButtons = new java.util.ArrayList<>();
 	private int page;
 	private EditBox searchBox;
 	private String searchText = "";
@@ -163,8 +164,50 @@ public class PvScreen extends Screen {
 				SkyblockPvClient.LOGGER.warn("Couldn't load prices for networth", failure);
 			} else {
 				prices = result;
-				if (profile != null) networth = NetworthCalculator.calculate(profile.member(), profile.bankBalance(), prices);
+				recomputeNetworth();
 			}
+		}, Minecraft.getInstance());
+		SkyblockPvClient.prices().items().whenCompleteAsync((result, failure) -> {
+			if (failure != null) SkyblockPvClient.LOGGER.warn("Couldn't load item data for networth", failure);
+			hypixelItems = result;
+			recomputeNetworth();
+		}, Minecraft.getInstance());
+	}
+
+	private void recomputeNetworth() {
+		if (profile == null || prices == null || lookup == null) return;
+		com.google.gson.JsonObject member = rawMember(profile);
+		if (member == null) return;
+		com.google.gson.JsonObject museum = museums.get(profile.profileId());
+		com.google.gson.JsonObject museumMember = museum == null ? null
+				: museum.getAsJsonObject("members") == null ? null : museum.getAsJsonObject("members").getAsJsonObject(profile.member().uuid());
+		networth = NetworthCalculator.calculate(member, museumMember, profile.bankBalance(), prices, hypixelItems);
+	}
+
+	private com.google.gson.JsonObject rawMember(Profile p) {
+		if (lookup.raw() == null || !(lookup.raw().get("profiles") instanceof com.google.gson.JsonArray list)) return null;
+		for (com.google.gson.JsonElement e : list) {
+			if (!e.isJsonObject()) continue;
+			com.google.gson.JsonObject o = e.getAsJsonObject();
+			if (o.has("profile_id") && o.get("profile_id").getAsString().equals(p.profileId())
+					&& o.get("members") instanceof com.google.gson.JsonObject members
+					&& members.get(p.member().uuid()) instanceof com.google.gson.JsonObject member) {
+				return member;
+			}
+		}
+		return null;
+	}
+
+	private void loadMuseum(Profile p) {
+		if (p.profileId() == null || museums.containsKey(p.profileId())) return;
+		museums.put(p.profileId(), new com.google.gson.JsonObject());
+		SkyblockPvClient.hypixel().museum(p.profileId()).whenCompleteAsync((result, failure) -> {
+			if (failure != null) {
+				SkyblockPvClient.LOGGER.warn("Couldn't load museum for networth", failure);
+				return;
+			}
+			museums.put(p.profileId(), result);
+			if (profile == p) recomputeNetworth();
 		}, Minecraft.getInstance());
 	}
 
@@ -186,7 +229,9 @@ public class PvScreen extends Screen {
 				.thenComparing(java.util.Comparator.comparingInt(io.github.streetinman.skyblockpv.core.model.Pet::tierIndex).reversed())
 				.thenComparing(java.util.Comparator.comparingDouble((io.github.streetinman.skyblockpv.core.model.Pet pet) -> io.github.streetinman.skyblockpv.core.model.PetLevels.level(pet)).reversed()))
 				.toList();
-		networth = prices == null ? null : NetworthCalculator.calculate(m, p.bankBalance(), prices);
+		networth = null;
+		recomputeNetworth();
+		loadMuseum(p);
 	}
 
 	private static List<StoragePage> storagePages(Inventories inv) {
@@ -209,9 +254,10 @@ public class PvScreen extends Screen {
 		frameLeft = (width - frameWidth) / 2;
 		left = frameLeft + (showSidebar ? SIDEBAR_WIDTH + SIDEBAR_GAP : 0);
 		// Keep the tab row on screen: a button drawn partly off screen crashes the game (scissor out of bounds).
-		top = Math.max(23, (height - PANEL_HEIGHT) / 2 + 10);
+		top = Math.max(29, (height - PANEL_HEIGHT) / 2 + 10);
 
 		panelWidgets.clear();
+		tabButtons.clear();
 		// Tabs share the whole window width: each gets its label width plus an equal share of what's left.
 		int gap = 2;
 		int labels = 0;
@@ -226,11 +272,13 @@ public class PvScreen extends Screen {
 			int w = font.width(t.label) + padding + spare / Tab.values().length;
 			// Give rounding leftovers to the last tab so the row ends exactly at the window edge.
 			if (i == Tab.values().length - 1) w = frameLeft + frameWidth - x;
-			addRenderableWidget(Button.builder(Component.literal(t.label), b -> {
+			Button tabButton = addRenderableWidget(Button.builder(Component.literal(t.label), b -> {
 				tab = t;
 				page = 0;
 				rebuildWidgets();
-			}).bounds(x, top - 22, w, 20).build()).active = t != tab;
+			}).bounds(x, top - 22, w, 16).build());
+			tabButton.active = t != tab;
+			tabButtons.add(tabButton);
 			x += w + gap;
 		}
 
@@ -293,10 +341,16 @@ public class PvScreen extends Screen {
 		hoveredStack = null;
 		hoveredText = null;
 
+		// One window around tabs, sidebar and panel; the tabs are repainted as pills on top of it.
+		FrostTheme.window(g, frameLeft - 6, top - 28, left + PANEL_WIDTH - frameLeft + 12, PANEL_HEIGHT + 34);
+		for (Button b : tabButtons) FrostTheme.paint(g, font, b);
 		frame(g, left, top, PANEL_WIDTH, PANEL_HEIGHT);
 		if (showSidebar) drawSidebar(g, mouseX, mouseY);
 		g.text(font, lookup != null ? lookup.player().name() : requestedName, left + 6, top + 6, WHITE, true);
-		for (var widget : panelWidgets) widget.extractRenderState(g, mouseX, mouseY, delta);
+		for (var widget : panelWidgets) {
+			widget.extractRenderState(g, mouseX, mouseY, delta);
+			FrostTheme.paint(g, font, widget);
+		}
 
 		if (error != null) {
 			g.centeredText(font, "§c" + error, left + PANEL_WIDTH / 2, top + PANEL_HEIGHT / 2, WHITE);
@@ -524,8 +578,16 @@ public class PvScreen extends Screen {
 			}
 		}
 		lines.add(Component.literal(""));
-		lines.add(Component.literal("§8Estimate from lowest BIN and bazaar prices,"));
-		lines.add(Component.literal("§8plus enchants, books, gems, stars and scrolls."));
+		if (prices.hasNetworthList()) {
+			lines.add(Component.literal("§8Calculated like SkyHelper (what most bots use):"));
+			lines.add(Component.literal("§8its prices, pets by level, a share of upgrades."));
+		} else {
+			lines.add(Component.literal("§8SkyHelper prices didn't load; using lowest BIN"));
+			lines.add(Component.literal("§8and bazaar, so this may be lower than bots show."));
+		}
+		if (profile != null && museums.get(profile.profileId()) != null && museums.get(profile.profileId()).size() == 0) {
+			lines.add(Component.literal("§8Museum not counted (still loading or API off)."));
+		}
 		return lines;
 	}
 
@@ -606,8 +668,9 @@ public class PvScreen extends Screen {
 		io.github.streetinman.skyblockpv.core.model.Wardrobe wardrobe = inv.wardrobe();
 		if (wardrobe != null && !wardrobe.slots().isEmpty()) {
 			var slots = wardrobe.slots();
+			int pageCount = (slots.size() + 8) / 9;
 			for (int from = 0, n = 1; from < slots.size(); from += 9, n++) {
-				List<SkyblockItem> grid = new ArrayList<>(java.util.Collections.nCopies(36, (SkyblockItem) null));
+				List<SkyblockItem> grid = new ArrayList<>(java.util.Collections.nCopies(45, (SkyblockItem) null));
 				for (int c = 0; c < 9 && from + c < slots.size(); c++) {
 					var slot = slots.get(from + c);
 					SkyblockItem[] pieces = {slot.helmet(), slot.chestplate(), slot.leggings(), slot.boots()};
@@ -616,14 +679,40 @@ public class PvScreen extends Screen {
 						for (int r = 0; r < 4 && r < inv.armor().size(); r++) pieces[r] = inv.armor().get(r);
 					}
 					for (int r = 0; r < 4; r++) grid.set(r * 9 + c, pieces[r]);
+					boolean worn = slot.number() == wardrobe.equippedSlot();
+					boolean filled = java.util.Arrays.stream(pieces).anyMatch(java.util.Objects::nonNull);
+					grid.set(36 + c, slotButton(slot.number(), worn, filled));
 				}
 				String worn = wardrobe.equippedSlot() > from && wardrobe.equippedSlot() <= from + 9
-						? " §7(wearing slot " + wardrobe.equippedSlot() + ")" : "";
-				pages.add(new StoragePage("Wardrobe page " + n + worn, grid));
+						? " §7· wearing slot " + wardrobe.equippedSlot() : "";
+				pages.add(new StoragePage("Wardrobe (" + n + "/" + pageCount + ")" + worn, grid));
 			}
 		}
-		pages.addAll(loadoutPages(m.loadouts()));
+		// Armor loadouts are the wardrobe above; only list the other kinds (e.g. equipment) separately.
+		Map<String, List<SkyblockItem>> others = new java.util.LinkedHashMap<>(m.loadouts());
+		if (wardrobe != null) others.keySet().removeIf(k -> k.startsWith("armor "));
+		pages.addAll(loadoutPages(others));
 		return List.copyOf(pages);
+	}
+
+	/** The dye under each wardrobe column, like the game: lime = worn, pink = has a set, grey = empty. */
+	private static SkyblockItem slotButton(int number, boolean worn, boolean filled) {
+		int damage = worn ? 10 : filled ? 9 : 8;
+		String name = worn ? "§aSlot " + number + ": Equipped" : filled ? "§eSlot " + number + ": Ready" : "§7Slot " + number + ": Empty";
+		var nbt = new io.github.streetinman.skyblockpv.core.nbt.NbtCompound(Map.of("id", (short) 351, "Count", (byte) 1, "Damage", (short) damage));
+		return new SkyblockItem(351, 1, damage, null, name, List.of(), null, null, nbt);
+	}
+
+	/** Order of pieces in a loadout column. */
+	private static int pieceOrder(String path) {
+		String last = path.substring(path.lastIndexOf(' ') + 1).toUpperCase(java.util.Locale.ROOT);
+		return switch (last) {
+			case "HELMET" -> 0;
+			case "CHESTPLATE" -> 1;
+			case "LEGGINGS" -> 2;
+			case "BOOTS" -> 3;
+			default -> last.startsWith("EQUIPMENT_SLOT_") ? 4 + last.charAt(last.length() - 1) : 100;
+		};
 	}
 
 	/**
@@ -633,7 +722,14 @@ public class PvScreen extends Screen {
 	 */
 	private static List<StoragePage> loadoutPages(Map<String, List<SkyblockItem>> loadouts) {
 		Map<String, List<SkyblockItem>> sets = new java.util.LinkedHashMap<>();
-		loadouts.forEach((path, items) -> {
+		List<Map.Entry<String, List<SkyblockItem>>> entries = new ArrayList<>(loadouts.entrySet());
+		entries.sort(java.util.Comparator.comparing((Map.Entry<String, List<SkyblockItem>> e) -> {
+			int cut = e.getKey().lastIndexOf(' ');
+			return cut < 0 ? e.getKey() : e.getKey().substring(0, cut);
+		}, PvScreen::naturalCompare).thenComparingInt(e -> pieceOrder(e.getKey())));
+		entries.forEach(entry -> {
+			String path = entry.getKey();
+			List<SkyblockItem> items = entry.getValue();
 			int cut = path.lastIndexOf(' ');
 			String set = cut < 0 ? path : path.substring(0, cut);
 			List<SkyblockItem> pieces = sets.computeIfAbsent(set, k -> new ArrayList<>());
@@ -650,9 +746,27 @@ public class PvScreen extends Screen {
 				List<SkyblockItem> pieces = page.get(c);
 				for (int r = 0; r < rows && r < pieces.size(); r++) grid.set(r * 9 + c, pieces.get(r));
 			}
-			pages.add(new StoragePage("Loadouts page " + n + " §7(sets " + (from + 1) + "–" + (from + page.size()) + ")", grid));
+			pages.add(new StoragePage("Equipment sets " + n + " §7(sets " + (from + 1) + "–" + (from + page.size()) + ")", grid));
 		}
 		return pages;
+	}
+
+	/** Compares strings with embedded numbers by value, so "armor 10" sorts after "armor 9". */
+	private static int naturalCompare(String a, String b) {
+		java.util.regex.Matcher ma = java.util.regex.Pattern.compile("(\\D*)(\\d*)").matcher(a);
+		java.util.regex.Matcher mb = java.util.regex.Pattern.compile("(\\D*)(\\d*)").matcher(b);
+		while (ma.find() && mb.find()) {
+			if (ma.group().isEmpty() && mb.group().isEmpty()) break;
+			int c = ma.group(1).compareTo(mb.group(1));
+			if (c != 0) return c;
+			String na = ma.group(2), nb = mb.group(2);
+			if (!na.equals(nb)) {
+				if (na.isEmpty() || nb.isEmpty()) return na.isEmpty() ? -1 : 1;
+				c = Long.compare(Long.parseLong(na), Long.parseLong(nb));
+				if (c != 0) return c;
+			}
+		}
+		return a.compareTo(b);
 	}
 
 	private void drawWardrobe(GuiGraphicsExtractor g, int y, int mouseX, int mouseY) {
@@ -663,9 +777,6 @@ public class PvScreen extends Screen {
 		StoragePage current = wardrobePages.get(Math.min(page, wardrobePages.size() - 1));
 		g.text(font, "§e" + fit(current.title(), PANEL_WIDTH - 16), left + 8, y, WHITE, false);
 		drawGrid(g, current.items(), left + 8, y + 11, 9, mouseX, mouseY);
-		if (profile.member().loadouts().isEmpty() && page == 0) {
-			g.text(font, "§8No loadouts found in this profile's API data.", left + 8, y + 11 + 4 * SLOT + 6, WHITE, false);
-		}
 	}
 
 	private void drawStorage(GuiGraphicsExtractor g, int y, int mouseX, int mouseY) {
@@ -724,22 +835,19 @@ public class PvScreen extends Screen {
 		for (int i = 0; i < items.size(); i++) {
 			int sx = x + (i % columns) * SLOT;
 			int sy = y + (i / columns) * SLOT;
-			g.fill(sx, sy, sx + SLOT - 1, sy + SLOT - 1, 0xFF373737);
 			SkyblockItem item = items.get(i);
+			boolean over = mouseX >= sx && mouseX < sx + SLOT && mouseY >= sy && mouseY < sy + SLOT;
+			FrostTheme.slot(g, sx, sy, SLOT - 1, over && item != null);
 			if (item == null) continue;
 			ItemStack stack = stacks.get(item);
 			g.item(stack, sx + 1, sy + 1);
 			g.itemDecorations(font, stack, sx + 1, sy + 1);
-			if (mouseX >= sx && mouseX < sx + SLOT && mouseY >= sy && mouseY < sy + SLOT) {
-				g.fill(sx, sy, sx + SLOT - 1, sy + SLOT - 1, 0x80FFFFFF);
-				hoveredStack = stack;
-			}
+			if (over) hoveredStack = stack;
 		}
 	}
 
 	private void drawBar(GuiGraphicsExtractor g, int x, int y, int width, double progress, boolean maxed) {
-		g.fill(x, y, x + width, y + 4, 0xFF333333);
-		g.fill(x, y, x + (int) (width * Math.max(0, Math.min(1, progress))), y + 4, maxed ? 0xFFFFAA00 : 0xFF55FF55);
+		FrostTheme.bar(g, x, y, width, 4, progress, maxed);
 	}
 
 	private void drawLines(GuiGraphicsExtractor g, List<String> lines, int x, int y) {
@@ -749,11 +857,9 @@ public class PvScreen extends Screen {
 		}
 	}
 
-	/** Panel background with a thin border and an accent line under the header. */
+	/** A slate card inside the window. */
 	private void frame(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-		g.fill(x - 1, y - 1, x + w + 1, y + h + 1, BORDER);
-		g.fill(x, y, x + w, y + h, BACKGROUND);
-		g.fill(x, y, x + w, y + 1, ACCENT);
+		FrostTheme.card(g, x, y, w, h);
 	}
 
 	/** Headline numbers beside the main panel. */

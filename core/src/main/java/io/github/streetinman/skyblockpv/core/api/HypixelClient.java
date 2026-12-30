@@ -38,6 +38,11 @@ public final class HypixelClient {
 		return profiles.get(uuid, u -> get("/v2/skyblock/profiles?uuid=" + u, true));
 	}
 
+	/** {@code /v2/skyblock/museum}: every member's museum donations for one profile. */
+	public CompletableFuture<JsonObject> museum(String profileId) {
+		return profiles.get("museum:" + profileId, k -> get("/v2/skyblock/museum?profile=" + profileId, true));
+	}
+
 	/** Static resources such as {@code skills}; these don't need a key. */
 	public CompletableFuture<JsonObject> resource(String name) {
 		return resources.get(name, n -> get("/v2/resources/skyblock/" + n, false));

@@ -25,7 +25,7 @@ public class SettingsScreen extends Screen {
 	private static final int PANEL_HEIGHT = 220;
 	private static final int COLUMN = 155;
 	private static final int ROW = 22;
-	private static final int WHITE = 0xFFFFFFFF;
+	private static final int WHITE = FrostTheme.TEXT;
 
 	private enum Category {
 		GENERAL("General"), GUI("GUI"), PLAYER("Player"), ANIMATIONS("Animations"), DUNGEONS("Dungeons"),
@@ -67,7 +67,7 @@ public class SettingsScreen extends Screen {
 	@Override
 	protected void init() {
 		left = (width - PANEL_WIDTH) / 2;
-		top = Math.max(38, (height - PANEL_HEIGHT) / 2 + 10);
+		top = Math.max(46, (height - PANEL_HEIGHT) / 2 + 10);
 		col1 = left + 6;
 		col2 = left + PANEL_WIDTH - 6 - COLUMN;
 
@@ -83,7 +83,7 @@ public class SettingsScreen extends Screen {
 				category = c;
 				lastCategory = c;
 				rebuildWidgets();
-			}).bounds(x, top - 22, w, 20).build()).active = c != category;
+			}).bounds(x, top - 22, w, 16).build()).active = c != category;
 			x += w + gap;
 		}
 
@@ -136,9 +136,13 @@ public class SettingsScreen extends Screen {
 			case DUNGEONS -> {
 				addRenderableWidget(new Slider(col1, y, "Team share", 0.1, 0.5, 0.05, () -> config.dungeonTeamShare,
 						v -> config.dungeonTeamShare = v, v -> String.format(Locale.ROOT, "%.0f%%", v * 100)));
-				addRenderableWidget(new Slider(col1, y + ROW, "Event boost", -5, 100, 5, () -> config.dungeonGlobalBoostOverride < 0 ? -5 : config.dungeonGlobalBoostOverride,
-						v -> config.dungeonGlobalBoostOverride = v < 0 ? -1 : v,
-						v -> v < 0 ? "Auto (+" + io.github.streetinman.skyblockpv.feature.EventBoostFeature.current().percent() + "%)" : String.format(Locale.ROOT, "+%.0f%%", v)));
+				// Starts at the detected event boost; drag to 0 to see runs without it. Back on the
+				// detected value means Auto again.
+				int detected = io.github.streetinman.skyblockpv.feature.EventBoostFeature.current().percent();
+				addRenderableWidget(new Slider(col1, y + ROW, "Event boost", 0, 100, 1,
+						() -> config.dungeonGlobalBoostOverride < 0 ? detected : config.dungeonGlobalBoostOverride,
+						v -> config.dungeonGlobalBoostOverride = Math.round(v) == detected ? -1 : v,
+						v -> String.format(Locale.ROOT, "+%.0f%%", v) + (Math.round(v) == detected && detected > 0 ? " (event)" : "")));
 				addRenderableWidget(new Slider(col1, y + 2 * ROW, "Extra class XP", 0, 50, 1, () -> config.dungeonExtraClassBoostPercent,
 						v -> config.dungeonExtraClassBoostPercent = v, v -> String.format(Locale.ROOT, "+%.0f%%", v)));
 				addRenderableWidget(new Slider(col2, y, "Graduate", -1, 10, 1, () -> config.dungeonGraduateLevel,
@@ -190,12 +194,15 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		g.fill(left - 1, top - 1, left + PANEL_WIDTH + 1, top + PANEL_HEIGHT + 1, 0xFF3A3A5C);
-		g.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, 0xE0101018);
-		g.fill(left, top, left + PANEL_WIDTH, top + 1, 0xFF6C6CFF);
 		super.extractRenderState(g, mouseX, mouseY, delta);
-		g.centeredText(font, "§6§lSlugggAddons", width / 2, top - 36, WHITE);
-		g.text(font, "§e" + category.label, col1, top + 8, WHITE, true);
+		// Frost window around title, tabs, panel and Done; every button/slider is repainted on top.
+		FrostTheme.window(g, left - 8, top - 42, PANEL_WIDTH + 16, PANEL_HEIGHT + 42 + 32);
+		FrostTheme.card(g, left, top, PANEL_WIDTH, PANEL_HEIGHT);
+		for (var child : children()) {
+			if (child instanceof net.minecraft.client.gui.components.AbstractWidget w) FrostTheme.paint(g, font, w);
+		}
+		FrostTheme.centered(g, font, "§lSlugggAddons", width / 2, top - 35, FrostTheme.ACCENT);
+		g.text(font, category.label, col1, top + 8, FrostTheme.ACCENT_2, false);
 		int y = top + PANEL_HEIGHT - 50;
 		for (String line : notes()) {
 			g.centeredText(font, line, left + PANEL_WIDTH / 2, y, WHITE);
@@ -213,7 +220,8 @@ public class SettingsScreen extends Screen {
 					"§7movement don't change; only you see it.");
 			case ANIMATIONS -> List.of("§7First-person item position, size and swing.", "§726.3: swing speed can only be faster.");
 			case DUNGEONS -> List.of("§7M7 calculator. Graduate/Explorer: Auto reads the", "§7profile's shards; set a level if it's wrong.",
-					"§7Event boost: Auto reads the SkyBlock join message.",
+					"§7Event boost starts at the one Hypixel announced;",
+					"§7drag to 0 to see runs without it (resets on restart).",
 					"§7Team share: XP classes you didn't play get.");
 			case SLAYER -> List.of("§7Session: when it starts over (\"After a break\" uses", "§7Break length; days start at \"New day at\").",
 					"§7/slayertracker [sven|rev|tara|eman|blaze|vamp]", "§7/slayertracker mode · /slayertracker reset <mode>");
@@ -255,7 +263,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	/** A slider over [min, max] that snaps to {@code step} and writes straight into the config. */
-	private static final class Slider extends AbstractSliderButton {
+	private static final class Slider extends AbstractSliderButton implements FrostTheme.Valued {
 		private final String label;
 		private final double min;
 		private final double max;
@@ -278,6 +286,11 @@ public class SettingsScreen extends Screen {
 		private double current() {
 			double raw = min + value * (max - min);
 			return Math.clamp(Math.round(raw / step) * step, min, max);
+		}
+
+		@Override
+		public double fraction() {
+			return value;
 		}
 
 		@Override

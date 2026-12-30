@@ -98,7 +98,7 @@ public final class ProfileParser {
 				num(path(member, "currencies"), "coin_purse"),
 				(int) num(path(member, "fairy_soul"), "total_collected"),
 				Collections.unmodifiableMap(skillXp),
-				parseInventories(obj(member, "inventory")),
+				withLoadoutWardrobe(parseInventories(obj(member, "inventory")), member),
 				parseTrophyFish(obj(member, "trophy_fish")),
 				parseDungeons(member),
 				parseSlayers(path(member, "slayer", "slayer_bosses")),
@@ -381,6 +381,69 @@ public final class ProfileParser {
 	 * Wardrobe items come as pages of 36: rows are helmet, chestplate, leggings, boots and each
 	 * of the 9 columns is one slot.
 	 */
+	/**
+	 * Hypixel moved the wardrobe into {@code loadout.armor.<n>.HELMET/CHESTPLATE/LEGGINGS/BOOTS}; when
+	 * that's present it replaces the old {@code wardrobe_contents} view. Sets are numbered in key order.
+	 */
+	static Inventories withLoadoutWardrobe(Inventories inv, JsonObject member) {
+		JsonObject invObj = path(member, "inventory");
+		int legacySlot = invObj != null && isNum(invObj.get("wardrobe_equipped_slot")) ? invObj.get("wardrobe_equipped_slot").getAsInt() : -1;
+		Wardrobe fromLoadout = parseLoadoutWardrobe(path(member, "loadout", "armor"), legacySlot, inv.armor());
+		if (fromLoadout == null) return inv;
+		return new Inventories(inv.inventory(), inv.armor(), inv.equipment(), inv.enderChest(), fromLoadout, inv.accessoryBag(),
+				inv.backpacks(), inv.personalVault(), inv.bags(), inv.sacks(), inv.unknownKeys());
+	}
+
+	/**
+	 * Reads {@code loadout.armor}: numbered sets plus {@code equipped_set}. The worn set's slot is
+	 * empty in the API (its pieces sit in {@code inv_armor}), so that slot is filled from the worn armor.
+	 */
+	static Wardrobe parseLoadoutWardrobe(JsonObject armor, int fallbackEquipped, List<SkyblockItem> worn) {
+		if (armor == null || armor.isEmpty()) return null;
+		int equipped = isNum(armor.get("equipped_set")) ? armor.get("equipped_set").getAsInt() : fallbackEquipped;
+		java.util.TreeMap<Integer, JsonObject> sets = new java.util.TreeMap<>();
+		for (String key : armor.keySet()) {
+			if (!key.matches("\\d+")) continue;
+			JsonObject set = obj(armor, key);
+			if (set == null) continue;
+			int id = isNum(set.get("id")) ? set.get("id").getAsInt() : Integer.parseInt(key);
+			sets.put(id, set);
+		}
+		if (sets.isEmpty()) return null;
+		int count = Math.max(sets.lastKey(), equipped);
+		List<WardrobeSlot> slots = new ArrayList<>();
+		for (int n = 1; n <= count; n++) {
+			JsonObject set = sets.get(n);
+			SkyblockItem h = piece(set, "HELMET"), c = piece(set, "CHESTPLATE"), l = piece(set, "LEGGINGS"), b = piece(set, "BOOTS");
+			if (n == equipped && h == null && c == null && l == null && b == null && worn != null) {
+				h = wornPiece(worn, 0);
+				c = wornPiece(worn, 1);
+				l = wornPiece(worn, 2);
+				b = wornPiece(worn, 3);
+			}
+			slots.add(new WardrobeSlot(n, h, c, l, b));
+		}
+		// Pad to whole pages of 9, like the in-game wardrobe.
+		while (slots.size() % WARDROBE_SLOTS_PER_PAGE != 0) slots.add(new WardrobeSlot(slots.size() + 1, null, null, null, null));
+		return new Wardrobe(List.copyOf(slots), equipped);
+	}
+
+	/** Inventories.armor() is already helmet-first. */
+	private static SkyblockItem wornPiece(List<SkyblockItem> worn, int fromTop) {
+		return fromTop < worn.size() ? worn.get(fromTop) : null;
+	}
+
+	private static SkyblockItem piece(JsonObject set, String key) {
+		try {
+			List<SkyblockItem> items = decodeField(set, key);
+			if (items == null) return null;
+			for (SkyblockItem item : items) if (item != null) return item;
+		} catch (IOException | RuntimeException ignored) {
+			// Treat an unreadable piece as empty.
+		}
+		return null;
+	}
+
 	static Wardrobe parseWardrobe(List<SkyblockItem> items, int equippedSlot) {
 		if (items == null) return null;
 		List<WardrobeSlot> slots = new ArrayList<>();

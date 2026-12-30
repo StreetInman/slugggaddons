@@ -1,38 +1,46 @@
 package io.github.streetinman.skyblockpv.core.networth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import io.github.streetinman.skyblockpv.core.TestNbt;
-import io.github.streetinman.skyblockpv.core.dungeons.DungeonData;
-import io.github.streetinman.skyblockpv.core.model.Inventories;
-import io.github.streetinman.skyblockpv.core.model.MemberData;
-import io.github.streetinman.skyblockpv.core.model.Pet;
 import io.github.streetinman.skyblockpv.core.model.SkyblockItem;
-import io.github.streetinman.skyblockpv.core.model.TrophyFishing;
 import io.github.streetinman.skyblockpv.core.networth.Networth.Category;
 import io.github.streetinman.skyblockpv.core.parse.ItemDecoder;
 
 class NetworthCalculatorTest {
-	private static final Prices PRICES = new Prices(
-			Map.of("RECOMBOBULATOR_3000", 6_000_000.0, "HOT_POTATO_BOOK", 80_000.0, "FUMING_POTATO_BOOK", 1_000_000.0,
-					"ENCHANTMENT_ULTIMATE_WISE_5", 2_000_000.0, "PERFECT_SAPPHIRE_GEM", 15_000_000.0, "FINE_JADE_GEM", 50_000.0,
-					"FIRST_MASTER_STAR", 10_000_000.0, "ENCHANTED_DIAMOND", 1_000.0, "ESSENCE_WITHER", 3_000.0),
-			Map.of("HYPERION", 470_000_000.0, "IMPLOSION_SCROLL", 30_000_000.0, "ENDER_DRAGON;4", 440_000_000.0,
-					"PET_ITEM_TIER_BOOST", 80_000_000.0));
+	private static final Prices PRICES = new Prices(Map.of(), Map.of(), Map.ofEntries(
+			Map.entry("HYPERION", 470_000_000.0), Map.entry("RECOMBOBULATOR_3000", 6_000_000.0),
+			Map.entry("HOT_POTATO_BOOK", 80_000.0), Map.entry("FUMING_POTATO_BOOK", 1_000_000.0),
+			Map.entry("ENCHANTMENT_ULTIMATE_WISE_5", 2_000_000.0), Map.entry("PERFECT_SAPPHIRE_GEM", 15_000_000.0),
+			Map.entry("FINE_JADE_GEM", 50_000.0), Map.entry("FIRST_MASTER_STAR", 10_000_000.0),
+			Map.entry("IMPLOSION_SCROLL", 30_000_000.0), Map.entry("ENCHANTED_DIAMOND", 1_000.0),
+			Map.entry("ESSENCE_WITHER", 3_000.0), Map.entry("LVL_1_LEGENDARY_ENDER_DRAGON", 400_000_000.0),
+			Map.entry("LVL_100_LEGENDARY_ENDER_DRAGON", 500_000_000.0), Map.entry("PET_ITEM_TIER_BOOST", 80_000_000.0),
+			Map.entry("NECRON_HELMET", 100_000_000.0)));
+
+	private static final HypixelItems ITEMS = HypixelItems.parse(JsonParser.parseString("""
+			{"items": [
+			 {"id": "HYPERION", "category": "SWORD", "gemstone_slots": [{"slot_type": "COMBAT", "costs": [{"type": "COINS", "coins": 250000}]}, {"slot_type": "JADE"}],
+			  "upgrade_costs": [[{"type": "ESSENCE", "essence_type": "WITHER", "amount": 100}], [{"type": "ESSENCE", "essence_type": "WITHER", "amount": 200}],
+			    [{"type": "ESSENCE", "essence_type": "WITHER", "amount": 300}], [{"type": "ESSENCE", "essence_type": "WITHER", "amount": 400}],
+			    [{"type": "ESSENCE", "essence_type": "WITHER", "amount": 500}]]}
+			]}
+			""").getAsJsonObject());
 
 	@Test
 	@SuppressWarnings("unchecked")
-	void addsEverythingAppliedToAnItem() throws Exception {
+	void addsEverythingAppliedToAnItemLikeSkyHelper() throws Exception {
 		Map<String, Object> hype = TestNbt.enchanted(267, "HYPERION", "ultimate_wise", 5);
 		Map<String, Object> extra = (Map<String, Object>) ((Map<String, Object>) hype.get("tag")).get("ExtraAttributes");
 		extra.put("rarity_upgrades", 1);
@@ -45,32 +53,45 @@ class NetworthCalculatorTest {
 		gems.put("JADE_0", new LinkedHashMap<>(Map.of("quality", "FINE", "uuid", "x")));
 		extra.put("gems", gems);
 
-		double value = NetworthCalculator.itemValue(decode(hype), PRICES);
-		double expected = 470e6 + 2e6 + 6e6 + 10 * 80_000 + 5 * 1e6 + 10e6 + 30e6 + 15e6 + 50_000;
+		double value = NetworthCalculator.itemValue(decode(hype), PRICES, ITEMS);
+		double expected = 470e6 + 2e6 * 0.85 + 6e6 * 0.8 + 10 * 80_000 + 5 * 1e6 * 0.6 + 10e6 + 30e6 + 15e6 + 50_000
+				+ (100 + 200 + 300 + 400 + 500) * 3_000 * 0.75;
 		assertEquals(expected, value, 1e-3);
 	}
 
 	@Test
-	void countsStacksPetsSacksAndEssence() throws Exception {
+	void countsWardrobeLoadoutsPetsByLevelSacksEssenceAndMuseum() throws Exception {
 		Map<String, Object> diamonds = TestNbt.item(264, "ENCHANTED_DIAMOND", "§aEnchanted Diamond");
 		diamonds.put("Count", (byte) 64);
-		var inventory = ItemDecoder.decodeInventory(TestNbt.inventory(Arrays.asList(diamonds, null)));
-		Inventories inv = new Inventories(inventory, null, null, null, null, null, Map.of(), null, Map.of(),
-				Map.of("ENCHANTED_DIAMOND", 100L), Set.of());
-		MemberData m = new MemberData("u", 0, 1_000, 0, Map.of(), inv, new TrophyFishing(Map.of(), 0, 0),
-				new DungeonData(0, Map.of(), null, 0, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of()), Map.of(), Map.of(),
-				List.of(new Pet("ENDER_DRAGON", "LEGENDARY", 0, true, "PET_ITEM_TIER_BOOST", null)),
-				Map.of("WITHER", 10L), io.github.streetinman.skyblockpv.core.model.AccessoryPower.NONE,
-				io.github.streetinman.skyblockpv.core.model.ProfileExtras.NONE, Map.of());
+		String helmet = TestNbt.inventory(Arrays.asList(TestNbt.item(397, "NECRON_HELMET", "§6Necron's Helmet")));
+		JsonObject member = JsonParser.parseString("""
+				{"currencies": {"coin_purse": 1000, "essence": {"WITHER": {"current": 10}}},
+				 "profile": {"bank_account": 500},
+				 "inventory": {"inv_contents": {"data": "%s"}, "sacks_counts": {"ENCHANTED_DIAMOND": 100, "FLAG": true}},
+				 "loadout": {"armor": {"0": {"HELMET": {"data": "%s"}}}},
+				 "pets_data": {"pets": [{"type": "ENDER_DRAGON", "tier": "LEGENDARY", "exp": 30000000, "heldItem": "PET_ITEM_TIER_BOOST"}]}}
+				""".formatted(TestNbt.inventory(Arrays.asList(diamonds, null)), helmet)).getAsJsonObject();
+		JsonObject museum = JsonParser.parseString("{\"items\": {\"NECRON_HELMET\": {\"items\": {\"data\": \"%s\"}}}}".formatted(helmet)).getAsJsonObject();
 
-		Networth nw = NetworthCalculator.calculate(m, 5_000.0, PRICES);
+		Networth nw = NetworthCalculator.calculate(member, museum, 5_000.0, PRICES, ITEMS);
 
+		assertEquals(5_500, nw.categories().get(Category.BANK), 1e-6);
 		assertEquals(64_000, nw.categories().get(Category.INVENTORY), 1e-6);
+		assertEquals(100_000_000, nw.categories().get(Category.WARDROBE), 1e-6);
+		assertEquals(100_000_000, nw.categories().get(Category.MUSEUM), 1e-6);
 		assertEquals(100_000, nw.categories().get(Category.SACKS), 1e-6);
-		assertEquals(520_000_000, nw.categories().get(Category.PETS), 1e-6);
 		assertEquals(30_000, nw.categories().get(Category.ESSENCE), 1e-6);
-		assertEquals(1_000 + 5_000 + 64_000 + 100_000 + 520_000_000 + 30_000, nw.total(), 1e-6);
-		assertEquals("§6Ender dragon Pet", nw.topItems().getFirst().name());
+		assertEquals(580_000_000, nw.categories().get(Category.PETS), 1e-6);
+		assertTrue(nw.topItems().getFirst().name().contains("Ender dragon"));
+	}
+
+	@Test
+	void interpolatesPetPriceBelowLevel100() {
+		JsonObject member = JsonParser.parseString("""
+				{"pets_data": {"pets": [{"type": "ENDER_DRAGON", "tier": "LEGENDARY", "exp": 0}]}}
+				""").getAsJsonObject();
+		Networth nw = NetworthCalculator.calculate(member, null, null, PRICES, ITEMS);
+		assertEquals(400_000_000, nw.categories().get(Category.PETS), 1e-6);
 	}
 
 	@Test
@@ -80,6 +101,8 @@ class NetworthCalculatorTest {
 		assertEquals(79000.5, bazaar.get("HOT_POTATO_BOOK"));
 		var bin = Prices.parseLowestBin(JsonParser.parseString("{\"HYPERION\": 470000000, \"ENDER_DRAGON;4\": 1}").getAsJsonObject());
 		assertEquals(470_000_000.0, bin.get("HYPERION"));
+		var sh = Prices.parseNetworthList(JsonParser.parseString("{\"lvl_100_legendary_ender_dragon\": 5}").getAsJsonObject());
+		assertEquals(5.0, sh.get("LVL_100_LEGENDARY_ENDER_DRAGON"));
 		assertEquals(0, new Prices(bazaar, bin).of("NOPE"));
 	}
 
