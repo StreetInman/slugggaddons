@@ -14,7 +14,8 @@ public record Networth(double total, Map<Category, Double> categories, List<Valu
 	public enum Category {
 		PURSE("Purse"), BANK("Bank"), ARMOR("Armor"), EQUIPMENT("Equipment"), WARDROBE("Wardrobe"),
 		INVENTORY("Inventory"), ENDER_CHEST("Ender Chest"), BACKPACKS("Backpacks"), ACCESSORIES("Accessories"),
-		PERSONAL_VAULT("Personal Vault"), BAGS("Other Bags"), PETS("Pets"), SACKS("Sacks"), ESSENCE("Essence");
+		PERSONAL_VAULT("Personal Vault"), BAGS("Other Bags"), PETS("Pets"), SACKS("Sacks"), ESSENCE("Essence"),
+		MUSEUM("Museum"), MISC("Toolkits & Other");
 
 		public final String displayName;
 

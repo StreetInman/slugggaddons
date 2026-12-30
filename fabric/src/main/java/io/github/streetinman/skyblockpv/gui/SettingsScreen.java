@@ -136,9 +136,13 @@ public class SettingsScreen extends Screen {
 			case DUNGEONS -> {
 				addRenderableWidget(new Slider(col1, y, "Team share", 0.1, 0.5, 0.05, () -> config.dungeonTeamShare,
 						v -> config.dungeonTeamShare = v, v -> String.format(Locale.ROOT, "%.0f%%", v * 100)));
-				addRenderableWidget(new Slider(col1, y + ROW, "Event boost", -5, 100, 5, () -> config.dungeonGlobalBoostOverride < 0 ? -5 : config.dungeonGlobalBoostOverride,
-						v -> config.dungeonGlobalBoostOverride = v < 0 ? -1 : v,
-						v -> v < 0 ? "Auto (+" + io.github.streetinman.skyblockpv.feature.EventBoostFeature.current().percent() + "%)" : String.format(Locale.ROOT, "+%.0f%%", v)));
+				// Starts at the detected event boost; drag to 0 to see runs without it. Back on the
+				// detected value means Auto again.
+				int detected = io.github.streetinman.skyblockpv.feature.EventBoostFeature.current().percent();
+				addRenderableWidget(new Slider(col1, y + ROW, "Event boost", 0, 100, 1,
+						() -> config.dungeonGlobalBoostOverride < 0 ? detected : config.dungeonGlobalBoostOverride,
+						v -> config.dungeonGlobalBoostOverride = Math.round(v) == detected ? -1 : v,
+						v -> String.format(Locale.ROOT, "+%.0f%%", v) + (Math.round(v) == detected && detected > 0 ? " (event)" : "")));
 				addRenderableWidget(new Slider(col1, y + 2 * ROW, "Extra class XP", 0, 50, 1, () -> config.dungeonExtraClassBoostPercent,
 						v -> config.dungeonExtraClassBoostPercent = v, v -> String.format(Locale.ROOT, "+%.0f%%", v)));
 				addRenderableWidget(new Slider(col2, y, "Graduate", -1, 10, 1, () -> config.dungeonGraduateLevel,
@@ -213,7 +217,8 @@ public class SettingsScreen extends Screen {
 					"§7movement don't change; only you see it.");
 			case ANIMATIONS -> List.of("§7First-person item position, size and swing.", "§726.3: swing speed can only be faster.");
 			case DUNGEONS -> List.of("§7M7 calculator. Graduate/Explorer: Auto reads the", "§7profile's shards; set a level if it's wrong.",
-					"§7Event boost: Auto reads the SkyBlock join message.",
+					"§7Event boost starts at the one Hypixel announced;",
+					"§7drag to 0 to see runs without it (resets on restart).",
 					"§7Team share: XP classes you didn't play get.");
 			case SLAYER -> List.of("§7Session: when it starts over (\"After a break\" uses", "§7Break length; days start at \"New day at\").",
 					"§7/slayertracker [sven|rev|tara|eman|blaze|vamp]", "§7/slayertracker mode · /slayertracker reset <mode>");

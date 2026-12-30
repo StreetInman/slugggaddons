@@ -145,6 +145,22 @@ class ProfileParserTest {
 	}
 
 	@Test
+	void readsWardrobeFromLoadoutArmorHelmetFirst() throws Exception {
+		JsonObject m = member(true);
+		String chest = TestNbt.inventory(Arrays.asList(TestNbt.item(299, "CHEST_A", "Chest")));
+		String helm = TestNbt.inventory(Arrays.asList(TestNbt.item(298, "HELM_A", "Helm")));
+		String boots = TestNbt.inventory(Arrays.asList(TestNbt.item(301, "BOOTS_B", "Boots")));
+		m.add("loadout", com.google.gson.JsonParser.parseString("""
+				{"armor": {"10": {"BOOTS": {"data": "%s"}}, "2": {"CHESTPLATE": {"data": "%s"}, "HELMET": {"data": "%s"}}}}
+				""".formatted(boots, chest, helm)).getAsJsonObject());
+		Wardrobe w = ProfileParser.parseProfiles(response(m, false), UUID).get(1).member().inventories().wardrobe();
+		assertEquals(9, w.slots().size());
+		assertEquals("HELM_A", w.slots().get(0).helmet().skyblockId());
+		assertEquals("CHEST_A", w.slots().get(0).chestplate().skyblockId());
+		assertEquals("BOOTS_B", w.slots().get(1).boots().skyblockId());
+	}
+
+	@Test
 	void noProfilesMeansEmptyList() throws Exception {
 		assertTrue(ProfileParser.parseProfiles(response(null, true), UUID).isEmpty());
 	}

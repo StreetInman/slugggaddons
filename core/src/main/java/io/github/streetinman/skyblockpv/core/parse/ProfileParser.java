@@ -98,7 +98,7 @@ public final class ProfileParser {
 				num(path(member, "currencies"), "coin_purse"),
 				(int) num(path(member, "fairy_soul"), "total_collected"),
 				Collections.unmodifiableMap(skillXp),
-				parseInventories(obj(member, "inventory")),
+				withLoadoutWardrobe(parseInventories(obj(member, "inventory")), member),
 				parseTrophyFish(obj(member, "trophy_fish")),
 				parseDungeons(member),
 				parseSlayers(path(member, "slayer", "slayer_bosses")),
@@ -381,6 +381,46 @@ public final class ProfileParser {
 	 * Wardrobe items come as pages of 36: rows are helmet, chestplate, leggings, boots and each
 	 * of the 9 columns is one slot.
 	 */
+	/**
+	 * Hypixel moved the wardrobe into {@code loadout.armor.<n>.HELMET/CHESTPLATE/LEGGINGS/BOOTS}; when
+	 * that's present it replaces the old {@code wardrobe_contents} view. Sets are numbered in key order.
+	 */
+	static Inventories withLoadoutWardrobe(Inventories inv, JsonObject member) {
+		Wardrobe fromLoadout = parseLoadoutWardrobe(path(member, "loadout", "armor"),
+				isNum(path(member, "inventory") == null ? null : path(member, "inventory").get("wardrobe_equipped_slot"))
+						? path(member, "inventory").get("wardrobe_equipped_slot").getAsInt() : -1);
+		if (fromLoadout == null) return inv;
+		return new Inventories(inv.inventory(), inv.armor(), inv.equipment(), inv.enderChest(), fromLoadout, inv.accessoryBag(),
+				inv.backpacks(), inv.personalVault(), inv.bags(), inv.sacks(), inv.unknownKeys());
+	}
+
+	static Wardrobe parseLoadoutWardrobe(JsonObject armor, int equippedSlot) {
+		if (armor == null || armor.isEmpty()) return null;
+		List<String> keys = new ArrayList<>(armor.keySet());
+		keys.sort(java.util.Comparator.comparingInt((String k) -> k.matches("\\d+") ? Integer.parseInt(k) : Integer.MAX_VALUE)
+				.thenComparing(k -> k));
+		List<WardrobeSlot> slots = new ArrayList<>();
+		int n = 1;
+		for (String key : keys) {
+			JsonObject set = obj(armor, key);
+			slots.add(new WardrobeSlot(n++, piece(set, "HELMET"), piece(set, "CHESTPLATE"), piece(set, "LEGGINGS"), piece(set, "BOOTS")));
+		}
+		// Pad to whole pages of 9, like the in-game wardrobe.
+		while (slots.size() % WARDROBE_SLOTS_PER_PAGE != 0) slots.add(new WardrobeSlot(n++, null, null, null, null));
+		return new Wardrobe(List.copyOf(slots), equippedSlot);
+	}
+
+	private static SkyblockItem piece(JsonObject set, String key) {
+		try {
+			List<SkyblockItem> items = decodeField(set, key);
+			if (items == null) return null;
+			for (SkyblockItem item : items) if (item != null) return item;
+		} catch (IOException | RuntimeException ignored) {
+			// Treat an unreadable piece as empty.
+		}
+		return null;
+	}
+
 	static Wardrobe parseWardrobe(List<SkyblockItem> items, int equippedSlot) {
 		if (items == null) return null;
 		List<WardrobeSlot> slots = new ArrayList<>();

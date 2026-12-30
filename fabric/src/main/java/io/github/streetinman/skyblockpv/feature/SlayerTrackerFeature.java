@@ -385,8 +385,10 @@ public final class SlayerTrackerFeature {
 		}
 	}
 
+	public static final java.util.List<String> COMMAND_NAMES = java.util.List.of("slayertracker", "sltracker");
+
 	public static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-		for (String root : new String[] {"slayertracker", "sltracker"}) {
+		for (String root : COMMAND_NAMES) {
 			dispatcher.register(ClientCommands.literal(root)
 					.executes(ctx -> show(ctx.getSource(), null))
 					.then(ClientCommands.literal("mode").executes(ctx -> cycleMode(ctx.getSource())))

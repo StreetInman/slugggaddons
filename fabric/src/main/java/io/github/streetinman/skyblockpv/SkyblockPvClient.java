@@ -59,7 +59,7 @@ public final class SkyblockPvClient implements ClientModInitializer {
 		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 		hypixel = new HypixelClient(http, () -> config.apiBaseUrl, () -> config.apiKey);
 		profiles = new ProfileService(new MojangClient(http), hypixel);
-		prices = new PriceClient(http, hypixel, () -> config.lowestBinUrl);
+		prices = new PriceClient(http, hypixel, () -> config.lowestBinUrl, () -> config.networthPricesUrl);
 
 		if ("1".equals(System.getenv("SKYBLOCKPV_SELFTEST"))) SelfTest.start();
 		SlayerTrackerFeature.register();
@@ -91,7 +91,27 @@ public final class SkyblockPvClient implements ClientModInitializer {
 			dispatcher.register(ClientCommands.literal("pvdump")
 					.then(ClientCommands.argument("player", StringArgumentType.word())
 							.executes(SkyblockPvClient::dump)));
+			registerUppercaseAliases(dispatcher);
 		});
+	}
+
+	/**
+	 * Adds an all-caps copy of each of our commands (/PV, /SLUGGGADDONS, ...) so they still work with
+	 * caps lock on. Each copy runs the same command and forwards any arguments to it.
+	 */
+	private static void registerUppercaseAliases(com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> dispatcher) {
+		java.util.Set<String> ours = new java.util.HashSet<>(java.util.List.of(COMMAND_NAMES));
+		ours.addAll(java.util.List.of(ITEM_COMMAND_NAMES));
+		ours.addAll(java.util.List.of("slugggaddons", "skyblockpv", "pvdump"));
+		ours.addAll(SlayerTrackerFeature.COMMAND_NAMES);
+		for (String name : ours) {
+			var node = dispatcher.getRoot().getChild(name);
+			String upper = name.toUpperCase(java.util.Locale.ROOT);
+			if (node == null || dispatcher.getRoot().getChild(upper) != null) continue;
+			var alias = ClientCommands.literal(upper).redirect(node);
+			if (node.getCommand() != null) alias.executes(node.getCommand());
+			dispatcher.register(alias);
+		}
 	}
 
 	/** Before the rename to SlugggAddons the config and data lived under "skyblock-pv". */

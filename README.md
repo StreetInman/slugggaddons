@@ -5,7 +5,7 @@ A client-side Fabric mod for Hypixel SkyBlock (formerly *SkyBlock Profile Viewer
 browse every item and recipe with `/sbitems`, and tweak how things look from `/slugggaddons`.
 Builds are available for Minecraft **26.2 and 26.3**.
 
-> **Status: early development (v0.6.0).** It works with your own Hypixel developer key. A
+> **Status: early development (v0.7.0).** It works with your own Hypixel developer key. A
 > public release with no key setup needed is planned (see [Roadmap](#roadmap)).
 
 ## Features
@@ -103,12 +103,15 @@ Use `/slayertracker` to print all three in chat, `/slayertracker mode` to switch
 
 ### Networth
 
-Networth is an estimate, in the same style as networth mods and sites. Each item counts at its
-lowest BIN or bazaar price, plus enchantments, recombobulator, potato books, gemstones, master
-stars, scrolls and similar upgrades. Pets, sacks, essence, purse and bank are included. Dungeon
-stars bought with essence aren't counted. Bazaar prices come from the Hypixel API and lowest
-BIN prices from [Coflnet](https://sky.coflnet.com) (`lowestBinUrl` in the config), refreshed every
-10 minutes.
+Networth is worked out the same way as [SkyHelper-Networth](https://github.com/Altpapier/SkyHelper-Networth),
+which most Discord bots use, so the numbers should line up with them. It uses SkyHelper's price
+list (`networthPricesUrl` in the config). Each item counts at its price plus a share of what was applied
+to it: enchantments, recombobulator, potato books, gemstones and slots, essence and master stars,
+scrolls, reforge stones, dyes and similar. Pets are priced by level. Everything is counted: inventory,
+armor, equipment, the wardrobe and equipment sets (from the API's `loadout` section), ender chest,
+backpacks, accessories, vault, bags and quiver, toolkits, sacks, essence, museum donations, purse,
+bank and personal bank. If SkyHelper's list can't be downloaded, it falls back to the Hypixel bazaar and
+[Coflnet](https://sky.coflnet.com) lowest BIN prices (`lowestBinUrl`). Prices refresh every 10 minutes.
 
 ## Is it allowed on Hypixel?
 
@@ -150,6 +153,8 @@ As with any mod, Hypixel says all mods are used at your own risk.
 | `/sbitems [search]` (or `/sbrecipe`, `/skyblockpv items`) | Item browser: every SkyBlock item, a page at a time, with search, recipes and "used in" |
 | `/slayertracker [slayer]` (or `/sltracker`) | Prints the session, mayor and total slayer tracker in chat. `mode` switches the on-screen box, `reset <session\|mayor\|total>` clears one |
 | `/pvdump <player>` | Saves the raw API response to `config/slugggaddons/dumps/` (for debugging) |
+
+Every command also works in capitals (`/PV`, `/SPV`, `/SLUGGGADDONS`, ...), in case caps lock is on.
 
 ## Privacy
 
@@ -195,7 +200,8 @@ for releases, Modrinth and API keys.
 - [legacy-item-dfu](https://github.com/AzureAaron/legacy-item-dfu) by AzureAaron (Apache-2.0) converts Hypixel's item data.
 - The dungeon XP model follows [adjectils](https://adjectils.com/dungeon.html), as ported in the
   MIT-licensed [rtca-bot-hypixel](https://github.com/BLACKUM/rtca-bot-hypixel).
-- Lowest BIN prices for networth come from [Coflnet](https://sky.coflnet.com).
+- The networth calculation is ported from [SkyHelper-Networth](https://github.com/Altpapier/SkyHelper-Networth) (MIT, Copyright (c) 2022 Altpapier) and uses the [SkyHelper price list](https://github.com/SkyHelperBot/Prices).
+- Fallback lowest BIN prices come from [Coflnet](https://sky.coflnet.com).
 - Item and recipe data for `/sbitems` comes from the [NotEnoughUpdates repository](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO), downloaded to `config/slugggaddons/neu-repo.zip` and refreshed every 3 days.
 
 ## License
